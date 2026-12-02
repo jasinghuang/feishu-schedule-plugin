@@ -12,7 +12,11 @@ let saving = false, uncertain = false;
 let selectedPhotographer = '', noticeTimer;
 let antiAddiction = true;
 try { antiAddiction = localStorage.getItem(ANTI_ADDICTION_KEY) !== '0'; } catch {}
-$('anti-addiction').checked = antiAddiction;
+function syncAntiAddiction(editable = true) {
+  for (const input of document.querySelectorAll('[data-anti-addiction]')) input.checked = antiAddiction;
+  $('editor-limit-hint').hidden = !editable || antiAddiction;
+}
+syncAntiAddiction(false);
 const refreshQueue = createRefreshQueue(readWeek, () => saving);
 const refresh = options => refreshQueue.request(options);
 const showError = (id, message = '') => { $(id).textContent = message; $(id).hidden = !message; };
@@ -156,6 +160,8 @@ function openEditor(shoot) {
   $('shoot-script').value = draft.script; $('shoot-count').value = draft.count ?? '';
   $('editor-subtitle').textContent = [`${draft.date.slice(5).replace('-', '/')} ${dayName(draft.date)}`, draft.periods.join('、')].filter(Boolean).join(' · ');
   for (const input of $('shoot-form').querySelectorAll('input,select,textarea')) input.disabled = !editable;
+  $('editor-limit-wrap').hidden = !editable;
+  syncAntiAddiction(editable);
   $('save-shoot').hidden = !editable; $('save-shoot').disabled = false; buttonBusy($('save-shoot'), false, draft.id ? '保存修改' : '新增拍摄');
   const isScheduled = Boolean(shoot.id && shoot.host);
   const canDeleteNow = canRemoveShoot(shoot);
@@ -212,7 +218,9 @@ function openSlot(name, date, period) {
   const leave = data.leaves.has(leaveKey(name, date, period));
   const candidates = data.shoots.filter(s => s.host && s.date === date && s.periods.includes(period));
   $('slot-title').textContent = leave ? '取消这个时段的请假' : '安排这个时段';
-  $('slot-existing-label').hidden = leave || !candidates.length; $('slot-existing').hidden = leave;
+  $('slot-existing-header').hidden = leave || !candidates.length; $('slot-existing').hidden = leave;
+  $('slot-limit-wrap').hidden = !data.canEdit;
+  syncAntiAddiction($('editor').open && !$('editor-limit-wrap').hidden);
   $('slot-existing').innerHTML = candidates.map(s => `<article class="existing-session"><div><strong>${esc(s.host)}</strong><small>${esc(s.photographers.join('、') || '待安排')} · ${s.count == null ? '待填条数' : s.count + '条'}</small></div><button class="primary join-button" data-join="${esc(s.id)}" ${!data.canEdit ? 'disabled' : ''} aria-label="加入${esc(s.host)}${date}${period}拍摄">加入</button></article>`).join('') || '<div class="slot-empty"><span aria-hidden="true">＋</span><p>这个时段还没有拍摄场次</p><small>在「按拍摄查看」对应日期新增拍摄后，可在这里加入</small></div>';
   $('slot-leave').textContent = leave ? '取消请假' : '设为请假';
   $('slot-leave').classList.toggle('primary', leave);
@@ -245,11 +253,17 @@ $('this-week').onclick = () => changeWeek(dateKey(Date.now())); $('week-date').o
 $('week-date').onclick = e => { if (!saving) e.currentTarget.showPicker?.(); };
 $('week-date').onkeydown = e => { if (!saving && ['Enter', ' '].includes(e.key)) { e.preventDefault(); e.currentTarget.showPicker?.(); } };
 $('refresh').onclick = () => { if (!saving && $('refresh').getAttribute('aria-busy') !== 'true') refresh({ metadata: true }); };
-$('anti-addiction').onchange = e => {
-  antiAddiction = e.currentTarget.checked;
-  try { localStorage.setItem(ANTI_ADDICTION_KEY, antiAddiction ? '1' : '0'); } catch {}
-  notice(antiAddiction ? '已开启防沉迷拍摄（每周最多 2 个半天）' : '已关闭防沉迷拍摄，可安排超过 2 个半天');
-};
+for (const input of document.querySelectorAll('[data-anti-addiction]')) {
+  input.onchange = e => {
+    antiAddiction = e.currentTarget.checked;
+    try { localStorage.setItem(ANTI_ADDICTION_KEY, antiAddiction ? '1' : '0'); } catch {}
+    syncAntiAddiction($('editor').open && !$('editor-limit-wrap').hidden);
+    if (!antiAddiction) {
+      if ($('editor-error').textContent.includes('超过2个半天')) showError('editor-error');
+      if ($('slot-error').textContent.includes('超过2个半天')) showError('slot-error');
+    }
+  };
+}
 $('dismiss-notice').onclick = () => { clearTimeout(noticeTimer); $('notice').hidden = true; };
 $('shoot-tab').onclick = () => switchView(false); $('roster-tab').onclick = () => switchView(true);
 for (const id of ['shoot-tab','roster-tab']) $(id).onkeydown = e => { if (['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) { e.preventDefault(); const roster = e.key === 'End' || (e.key !== 'Home' && id === 'shoot-tab'); switchView(roster); $(roster ? 'roster-tab' : 'shoot-tab').focus(); } };

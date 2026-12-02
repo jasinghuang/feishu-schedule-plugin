@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="only light">
   <title>拍摄排期 · v2</title>
-  <link rel="stylesheet" href="./schedule.css?v=20261202-anti-addiction">
+  <link rel="stylesheet" href="./schedule.css?v=20261202-anti-addiction2">
 </head>
 <body>
   <main class="app">
@@ -15,7 +15,7 @@
     </header>
     <div class="toolbar">
       <div class="week-navigation"><div class="week-nav" aria-label="选择拍摄周次"><button id="previous-week" class="icon-button" aria-label="上一周">‹</button><label class="week-picker" title="选择日期查看所在周"><span id="week-label">本周</span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg><input id="week-date" type="date" aria-label="选择日期查看所在周"></label><button id="next-week" class="icon-button" aria-label="下一周">›</button><button id="this-week" class="quiet" hidden>回到本周</button></div><p id="week-range" class="muted"></p></div>
-      <div class="actions"><label class="limit-switch" title="开启时每位摄影师每周最多安排 2 个半天；关闭后可超过 2 个半天"><span class="limit-switch-label">防沉迷拍摄</span><span class="toggle-control"><input id="anti-addiction" type="checkbox" role="switch" checked aria-label="防沉迷拍摄（限制每位摄影师每周最多 2 个半天）"><span aria-hidden="true"></span></span></label><button id="refresh" class="quiet" aria-label="刷新排期" title="刷新排期"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg><span>刷新</span></button></div>
+      <div class="actions"><button id="refresh" class="quiet" aria-label="刷新排期" title="刷新排期"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg><span>刷新</span></button></div>
     </div>
     <div id="error" class="error-banner" role="alert" hidden></div>
     <div class="view-bar"><div class="tabs" role="tablist" aria-label="排期查看方式"><button id="shoot-tab" class="selected" role="tab" aria-selected="true" aria-controls="shoot-panel">按拍摄查看</button><button id="roster-tab" role="tab" aria-selected="false" aria-controls="roster-panel" tabindex="-1">摄影师排班</button></div><div class="actions"><button id="export" class="quiet" disabled>导出本周</button></div></div>
@@ -31,7 +31,7 @@
         <label>拍摄日期<input id="shoot-date" type="date" required></label>
         <div class="host-field"><label for="shoot-host">主播</label><select id="shoot-host" required></select><input id="shoot-host-custom" type="text" placeholder="输入新主播名字" aria-label="自定义主播名字" hidden><small id="host-custom-hint" class="field-hint" hidden>保存时将自动添加到飞书「主播名字」选项</small></div>
         <fieldset><legend>时间段</legend><div id="period-choices" class="choices"></div></fieldset>
-        <fieldset><legend>参与摄影师</legend><div id="photo-choices" class="choices"></div></fieldset>
+        <div class="field-group" role="group" aria-labelledby="photo-choices-label"><div class="field-heading"><span id="photo-choices-label" class="field-label">参与摄影师</span><label id="editor-limit-wrap" class="inline-switch" title="开启时每位摄影师每周最多安排 2 个半天；关闭后可超过 2 个半天"><span>防沉迷拍摄</span><span class="toggle-control"><input type="checkbox" role="switch" data-anti-addiction checked aria-label="防沉迷拍摄（限制每位摄影师每周最多 2 个半天）"><span aria-hidden="true"></span></span></label></div><div id="photo-choices" class="choices"></div><small id="editor-limit-hint" class="field-hint" hidden>已关闭防沉迷拍摄，允许安排超过 2 个半天</small></div>
         <label class="full">脚本<textarea id="shoot-script" rows="4" placeholder="粘贴脚本文档链接或脚本内容"></textarea></label>
         <label>实拍条数<div class="number-input"><input id="shoot-count" aria-label="实拍条数" type="number" min="0" step="1" placeholder="待填写" aria-describedby="count-hint"><span aria-hidden="true">条</span></div><small id="count-hint" class="field-hint">未填报留空；实拍为零填 0（已填条数的场次不可删除）</small></label>
       </div>
@@ -39,8 +39,8 @@
       <footer class="dialog-footer"><button id="cancel-shoot" type="button" class="danger-outline" hidden>删除该场次</button><button id="open-base" type="button" class="quiet" hidden>在飞书中查看</button><span class="spacer"></span><button type="button" data-close="editor">关闭</button><button id="save-shoot" class="primary" type="submit">保存修改</button></footer>
     </form>
   </dialog>
-  <dialog id="slot-dialog" aria-labelledby="slot-title" aria-describedby="slot-context"><header class="dialog-header"><div><h2 id="slot-title">安排时段</h2><p id="slot-context" class="muted"></p></div><button data-close="slot-dialog" class="icon-button" aria-label="关闭时段设置">×</button></header><div class="slot-options"><h3 id="slot-existing-label">加入已有场次</h3><div id="slot-existing"></div><div class="leave-action"><button id="slot-leave">设为请假</button></div><p id="slot-error" class="form-error" role="alert" hidden></p></div></dialog>
+  <dialog id="slot-dialog" aria-labelledby="slot-title" aria-describedby="slot-context"><header class="dialog-header"><div><h2 id="slot-title">安排时段</h2><p id="slot-context" class="muted"></p></div><button data-close="slot-dialog" class="icon-button" aria-label="关闭时段设置">×</button></header><div class="slot-options"><div id="slot-existing-header" class="slot-heading"><h3 id="slot-existing-label">加入已有场次</h3><label id="slot-limit-wrap" class="inline-switch" title="开启时每位摄影师每周最多安排 2 个半天；关闭后可超过 2 个半天"><span>防沉迷拍摄</span><span class="toggle-control"><input type="checkbox" role="switch" data-anti-addiction checked aria-label="防沉迷拍摄（限制每位摄影师每周最多 2 个半天）"><span aria-hidden="true"></span></span></label></div><div id="slot-existing"></div><div class="leave-action"><button id="slot-leave">设为请假</button></div><p id="slot-error" class="form-error" role="alert" hidden></p></div></dialog>
   <dialog id="cancel-dialog" aria-labelledby="cancel-title" aria-describedby="cancel-desc"><form id="cancel-form"><header class="dialog-header"><div><p id="cancel-context" class="muted"></p><h2 id="cancel-title">删除这场拍摄？</h2></div><button type="button" data-close="cancel-dialog" class="icon-button" aria-label="关闭删除确认">×</button></header><p id="cancel-desc" class="dialog-copy">删除后会释放全部参与摄影师的时段。</p><div id="cancel-error" class="form-error" role="alert" hidden></div><footer class="dialog-footer"><span class="spacer"></span><button type="button" data-close="cancel-dialog">保留拍摄</button><button type="submit" class="danger-solid">确认删除</button></footer></form></dialog>
-  <script type="module" src="./schedule-app.mjs?v=20261202-anti-addiction"></script>
+  <script type="module" src="./schedule-app.mjs?v=20261202-anti-addiction2"></script>
 </body>
 </html>
