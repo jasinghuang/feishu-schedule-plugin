@@ -1,14 +1,18 @@
-import { TARGET, PERIODS, addDays, dateKey, mondayOf, weekLabel, dayName, summarize, participantsTotal, occupied, halfDayCount, leaveKey, sortShoots, scriptUrl, isBlankDateRow, shouldKeepDateRow } from './schedule-core.mjs?v=20261202-custom-host';
-import { ScheduleStore } from './schedule-data.mjs?v=20261202-custom-host';
+import { TARGET, PERIODS, addDays, dateKey, mondayOf, weekLabel, dayName, summarize, participantsTotal, occupied, halfDayCount, leaveKey, sortShoots, scriptUrl, isBlankDateRow, shouldKeepDateRow } from './schedule-core.mjs?v=20261202-anti-addiction';
+import { ScheduleStore } from './schedule-data.mjs?v=20261202-anti-addiction';
 import { createRefreshQueue } from './schedule-refresh.mjs?v=20261124-refresh';
 
 const $ = id => document.getElementById(id);
 const CUSTOM_HOST = '__custom__';
+const ANTI_ADDICTION_KEY = 'feishu-schedule-anti-addiction';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const preview = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('preview');
 let store, sdk, data, monday = mondayOf(), baseline, slot, pendingDelete, loading = 0, unsubscribe;
 let saving = false, uncertain = false;
 let selectedPhotographer = '', noticeTimer;
+let antiAddiction = true;
+try { antiAddiction = localStorage.getItem(ANTI_ADDICTION_KEY) !== '0'; } catch {}
+$('anti-addiction').checked = antiAddiction;
 const refreshQueue = createRefreshQueue(readWeek, () => saving);
 const refresh = options => refreshQueue.request(options);
 const showError = (id, message = '') => { $(id).textContent = message; $(id).hidden = !message; };
@@ -192,7 +196,7 @@ async function save(event) {
   const draft = draftFromForm();
   saving = true; buttonBusy($('save-shoot'), true, '保存中…'); $('shoot-form').querySelector('.form-grid').inert = true; showError('editor-error');
   try {
-    await store.saveShoot(draft, baseline?.id ? baseline : undefined);
+    await store.saveShoot(draft, baseline?.id ? baseline : undefined, undefined, { enforceWeeklyLimit: antiAddiction });
     $('editor').close(); monday = mondayOf(draft.date);
     await refresh(); notice(preview ? '演示记录已保存' : '已保存到每周排期');
   } catch (e) {
@@ -220,7 +224,7 @@ async function join(id) {
   const button = $('slot-existing').querySelector(`[data-join="${CSS.escape(id)}"]`);
   saving = true; showError('slot-error'); buttonBusy(button, true, '加入中…');
   try {
-    await store.joinShoot(id, slot.name, slot.date, slot.period);
+    await store.joinShoot(id, slot.name, slot.date, slot.period, { enforceWeeklyLimit: antiAddiction });
     $('slot-dialog').dataset.returnFocus = `[data-shoot="${CSS.escape(id)}"]`;
     $('slot-dialog').close(); await refresh(); notice('已加入拍摄场次');
   } catch (error) {
@@ -241,6 +245,11 @@ $('this-week').onclick = () => changeWeek(dateKey(Date.now())); $('week-date').o
 $('week-date').onclick = e => { if (!saving) e.currentTarget.showPicker?.(); };
 $('week-date').onkeydown = e => { if (!saving && ['Enter', ' '].includes(e.key)) { e.preventDefault(); e.currentTarget.showPicker?.(); } };
 $('refresh').onclick = () => { if (!saving && $('refresh').getAttribute('aria-busy') !== 'true') refresh({ metadata: true }); };
+$('anti-addiction').onchange = e => {
+  antiAddiction = e.currentTarget.checked;
+  try { localStorage.setItem(ANTI_ADDICTION_KEY, antiAddiction ? '1' : '0'); } catch {}
+  notice(antiAddiction ? '已开启防沉迷拍摄（每周最多 2 个半天）' : '已关闭防沉迷拍摄，可安排超过 2 个半天');
+};
 $('dismiss-notice').onclick = () => { clearTimeout(noticeTimer); $('notice').hidden = true; };
 $('shoot-tab').onclick = () => switchView(false); $('roster-tab').onclick = () => switchView(true);
 for (const id of ['shoot-tab','roster-tab']) $(id).onkeydown = e => { if (['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) { e.preventDefault(); const roster = e.key === 'End' || (e.key !== 'Home' && id === 'shoot-tab'); switchView(roster); $(roster ? 'roster-tab' : 'shoot-tab').focus(); } };

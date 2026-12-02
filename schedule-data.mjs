@@ -1,4 +1,4 @@
-import { TARGET, addDays, mondayOf, dayName, timestamp, text, options, normalizeShoot, sortShoots, inWeek, leaveKey, validateShoot, assignmentProblems, changedKeys, sameValue, isBlankDateRow, shouldKeepDateRow } from './schedule-core.mjs?v=20261202-custom-host';
+import { TARGET, addDays, mondayOf, dayName, timestamp, text, options, normalizeShoot, sortShoots, inWeek, leaveKey, validateShoot, assignmentProblems, changedKeys, sameValue, isBlankDateRow, shouldKeepDateRow } from './schedule-core.mjs?v=20261202-anti-addiction';
 
 export async function readPages(table, filter) {
   const rows = [];
@@ -118,14 +118,14 @@ export class ScheduleStore {
     }
   }
   async getShoot(id) { return normalizeShoot({ ...(await this.tables.week.getRecordById(id)), recordId: id }); }
-  async saveShoot(draft, baseline, expectedSlot) {
+  async saveShoot(draft, baseline, expectedSlot, { enforceWeeklyLimit = true } = {}) {
     draft = { ...draft, host: String(draft.host ?? '').trim() };
     validateShoot(draft);
     if (!draft.id) {
       const shoots = await this.readShoots(mondayOf(draft.date));
       const blank = shoots.find(s => s.date === draft.date && isBlankDateRow(s));
       // Consume an untouched date template before adding another row for that day.
-      if (blank && await this.allowed('week', 'editable', blank.id)) return this.saveShoot({ ...draft, id: blank.id }, blank);
+      if (blank && await this.allowed('week', 'editable', blank.id)) return this.saveShoot({ ...draft, id: blank.id }, blank, expectedSlot, { enforceWeeklyLimit });
     }
     const keys = changedKeys(draft, baseline);
     if (!keys.length) return draft.id;
@@ -142,7 +142,7 @@ export class ScheduleStore {
       const current = await this.loadWeekData(mondayOf(draft.date));
       const addedNames = draft.photographers.filter(name => !baseline?.photographers.includes(name));
       if (addedNames.some(name => !current.photographers.some(p => p.name === name))) throw new Error('参与摄影师须来自摄影师表，请刷新名单后重试');
-      const problems = assignmentProblems(draft, current.shoots, current.photographers, current.leaves);
+      const problems = assignmentProblems(draft, current.shoots, current.photographers, current.leaves, undefined, { enforceWeeklyLimit });
       if (problems.length) throw new Error(problems.join('；'));
       this.meta.week = Object.fromEntries((await this.tables.week.getFieldMetaList()).map(f => [f.id, f]));
       if (keys.includes('host') && draft.host) await this.ensureHostOption(draft.host);
@@ -197,11 +197,11 @@ export class ScheduleStore {
     await this.requirePermission('photo', 'editable', id, fieldId);
     await this.tables.photo.setRecord(id, { fields: { [fieldId]: checked } });
   }
-  async joinShoot(id, name, date, period) {
+  async joinShoot(id, name, date, period, options = {}) {
     const shoot = await this.getShoot(id);
     if (!shoot.host || shoot.date !== date || !shoot.periods.includes(period)) throw new Error('该拍摄场次已调整时段，请刷新后重新选择');
     if (shoot.photographers.includes(name)) return id;
-    return this.saveShoot({ ...shoot, photographers: [...shoot.photographers, name] }, shoot, { date, period });
+    return this.saveShoot({ ...shoot, photographers: [...shoot.photographers, name] }, shoot, { date, period }, options);
   }
   async setLeave(name, date, period, checked) {
     const current = await this.loadWeekData(mondayOf(date));

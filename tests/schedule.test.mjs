@@ -422,3 +422,23 @@ test('custom host does not add options when validation fails, reports permission
   assert.equal((await store.getShoot(id)).host, '并发主播');
   table.getFieldById = origGetField;
 });
+
+test('disabling anti-addiction allows scheduling beyond two half-days while keeping conflict, leave, and rest checks', async () => {
+  const {sdk,store} = await setup();
+  // In preview fixture, 摄影师甲 already occupies 2 half-days this week (Tue PM, Thu PM).
+  const thirdDraft = { id:'', date:monday, host:'主播A', periods:['上午'], photographers:['摄影师甲'], script:'第3个半天', count:null };
+  await assert.rejects(store.saveShoot(thirdDraft), /超过2个半天/);
+  const savedId = await store.saveShoot(thirdDraft, undefined, undefined, { enforceWeeklyLimit: false });
+  assert.equal((await store.getShoot(savedId)).photographers.includes('摄影师甲'), true);
+  // Join also respects enforceWeeklyLimit: 摄影师乙 already has 2 half-days (Tue PM, Thu PM).
+  const openWedId = await store.saveShoot({ id:'', date:addDays(monday,2), host:'主播B', periods:['上午'], photographers:[], script:'', count:null });
+  await assert.rejects(store.joinShoot(openWedId, '摄影师乙', addDays(monday,2), '上午'), /超过2个半天/);
+  await store.joinShoot(openWedId, '摄影师乙', addDays(monday,2), '上午', { enforceWeeklyLimit: false });
+  assert.ok((await store.getShoot(openWedId)).photographers.includes('摄影师乙'));
+  // Hard conflicts (same half-day, leave, resting this week) remain enforced even when anti-addiction is off.
+  await store.setLeave('摄影师甲', addDays(monday,2), '下午', true);
+  await store.setDuty('photo3', false); // 摄影师丁 resting this week
+  await assert.rejects(store.saveShoot({ id:'', date:monday, host:'主播B', periods:['上午'], photographers:['摄影师甲'], script:'', count:null }, undefined, undefined, { enforceWeeklyLimit: false }), /已安排/);
+  await assert.rejects(store.saveShoot({ id:'', date:addDays(monday,2), host:'主播B', periods:['下午'], photographers:['摄影师甲'], script:'', count:null }, undefined, undefined, { enforceWeeklyLimit: false }), /请假/);
+  await assert.rejects(store.saveShoot({ id:'', date:addDays(monday,2), host:'主播B', periods:['上午'], photographers:['摄影师丁'], script:'', count:null }, undefined, undefined, { enforceWeeklyLimit: false }), /本周轮休/);
+});

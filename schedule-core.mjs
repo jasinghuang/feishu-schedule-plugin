@@ -100,7 +100,7 @@ export function halfDayCount(shoots, photographer, exceptId = '') {
   return keys.size;
 }
 export const leaveKey = (name, date, period) => `${name}|${date}|${period}`;
-export function assignmentProblems(draft, shoots, photos, leaves, currentMonday = mondayOf()) {
+export function assignmentProblems(draft, shoots, photos, leaves, currentMonday = mondayOf(), { enforceWeeklyLimit = true } = {}) {
   const errors = [];
   for (const name of draft.photographers) {
     const p = photos.find(p => p.name === name);
@@ -111,7 +111,7 @@ export function assignmentProblems(draft, shoots, photos, leaves, currentMonday 
       const conflicts = occupied(shoots, name, draft.date, period, draft.id);
       if (conflicts.length) errors.push(`${name}在${draft.date}${period}已安排${conflicts.map(s => s.host).join('、')}`);
     }
-    if (mondayOf(draft.date) >= currentMonday && halfDayCount(shoots, name, draft.id) + draft.periods.length > 2) errors.push(`${name}该周将超过2个半天`);
+    if (enforceWeeklyLimit && mondayOf(draft.date) >= currentMonday && halfDayCount(shoots, name, draft.id) + draft.periods.length > 2) errors.push(`${name}该周将超过2个半天`);
   }
   return [...new Set(errors)];
 }
