@@ -154,7 +154,8 @@ dialog::backdrop { background:#1c241e66; }
 .dialog-header .icon-button { margin-top:-3px; margin-right:-5px; color:var(--muted); }
 .dialog-copy { line-height:1.65; }
 .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:19px; }
-.form-grid>label { display:flex; flex-direction:column; gap:8px; font-size:14px; font-weight:500; }
+.form-grid>label,.form-grid>.host-field { display:flex; flex-direction:column; gap:8px; font-size:14px; font-weight:500; }
+.host-field>label { font-size:14px; font-weight:500; }
 .full { grid-column:1/-1; }
 fieldset { border:0; padding:0; margin:0; min-width:0; }
 legend { font-size:14px; font-weight:500; padding:0; margin-bottom:8px; }

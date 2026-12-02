@@ -26,6 +26,21 @@ export function previewSdk({ writable = true, baseId = TARGET.base, now = monday
   let serial = 0;
   const tables = Object.fromEntries(Object.keys(rows).map(key => [TARGET[key], {
     async getFieldMetaList() { return structuredClone(meta[key]); },
+    async getFieldById(fieldId) {
+      const field = meta[key].find(f => f.id === fieldId);
+      if (!field) throw new Error('字段不存在');
+      return {
+        async addOption(name) {
+          if (!writable) throw new Error('permission denied');
+          if (!field.property?.options) throw new Error('非选项字段');
+          if (!field.property.options.some(o => o.name === name)) {
+            field.property.options.push({ id: `opt-${++serial}`, name });
+            emit(key, 'onFieldModify', { fieldId });
+          }
+          return fieldId;
+        }
+      };
+    },
     async getRecordsByPage(params = {}) {
       calls.push({key,params:structuredClone(params)});
       let result = rows[key];

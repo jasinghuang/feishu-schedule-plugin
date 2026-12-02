@@ -117,7 +117,7 @@ export function assignmentProblems(draft, shoots, photos, leaves, currentMonday 
 }
 export function validateShoot(draft) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date) || !Number.isFinite(timestamp(draft.date)) || dateKey(timestamp(draft.date)) !== draft.date) throw new Error('请选择有效拍摄日期');
-  if (!draft.host.trim()) throw new Error('请选择主播');
+  if (!draft.host.trim()) throw new Error('请选择主播或输入新主播名字');
   if (!draft.periods.length || draft.periods.some(p => !PERIODS.includes(p))) throw new Error('请选择上午或下午');
   if (draft.count != null && (!Number.isSafeInteger(draft.count) || draft.count < 0)) throw new Error('实拍条数须为非负整数，未填报请留空');
 }

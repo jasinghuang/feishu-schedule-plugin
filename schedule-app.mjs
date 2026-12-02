@@ -1,8 +1,9 @@
-import { TARGET, PERIODS, addDays, dateKey, mondayOf, weekLabel, dayName, summarize, participantsTotal, occupied, halfDayCount, leaveKey, sortShoots, scriptUrl, isBlankDateRow, shouldKeepDateRow } from './schedule-core.mjs?v=20261127-blank-empty';
-import { ScheduleStore } from './schedule-data.mjs?v=20261127-blank-empty';
+import { TARGET, PERIODS, addDays, dateKey, mondayOf, weekLabel, dayName, summarize, participantsTotal, occupied, halfDayCount, leaveKey, sortShoots, scriptUrl, isBlankDateRow, shouldKeepDateRow } from './schedule-core.mjs?v=20261202-custom-host';
+import { ScheduleStore } from './schedule-data.mjs?v=20261202-custom-host';
 import { createRefreshQueue } from './schedule-refresh.mjs?v=20261124-refresh';
 
 const $ = id => document.getElementById(id);
+const CUSTOM_HOST = '__custom__';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const preview = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('preview');
 let store, sdk, data, monday = mondayOf(), baseline, slot, pendingDelete, loading = 0, unsubscribe;
@@ -122,6 +123,14 @@ function switchView(roster) {
     $(id).classList.toggle('selected', selected); $(id).setAttribute('aria-selected', selected); $(id).tabIndex = selected ? 0 : -1;
   }
 }
+function syncCustomHostInput(focus = false) {
+  const custom = $('shoot-host').value === CUSTOM_HOST;
+  $('shoot-host-custom').hidden = !custom;
+  $('shoot-host-custom').required = custom;
+  $('host-custom-hint').hidden = !custom;
+  if (!custom) $('shoot-host-custom').value = '';
+  else if (focus) $('shoot-host-custom').focus();
+}
 function openEditor(shoot) {
   if (!data || !shoot || saving) return;
   $('editor').dataset.returnFocus = shoot.id ? `[data-shoot="${CSS.escape(shoot.id)}"]` : `[data-new-shoot="${shoot.date}"]`;
@@ -131,7 +140,12 @@ function openEditor(shoot) {
   $('shoot-date').value = draft.date;
   $('editor').querySelector('.form-grid').inert = false;
   const hosts = [...new Set([...data.hosts.map(h => h.name), draft.host].filter(Boolean))];
-  $('shoot-host').innerHTML = '<option value="">请选择主播</option>' + hosts.map(h => `<option>${esc(h)}</option>`).join(''); $('shoot-host').value = draft.host;
+  $('shoot-host').innerHTML = '<option value="">请选择主播</option>'
+    + hosts.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('')
+    + (editable ? `<option value="${CUSTOM_HOST}">＋ 自定义填写新主播…</option>` : '');
+  $('shoot-host').value = draft.host;
+  $('shoot-host-custom').value = '';
+  syncCustomHostInput(false);
   $('period-choices').innerHTML = PERIODS.map(p => `<label><input type="checkbox" name="period" value="${p}" ${draft.periods.includes(p) ? 'checked' : ''}>${p}</label>`).join('');
   const names = [...new Set([...data.photographers.map(p => p.name), ...draft.photographers])];
   $('photo-choices').innerHTML = names.map(name => `<label><input type="checkbox" name="photographer" value="${esc(name)}" ${draft.photographers.includes(name) ? 'checked' : ''}>${esc(name)}</label>`).join('');
@@ -167,7 +181,8 @@ function openDeleteDialog(shoot, returnFocusSelector) {
   $('cancel-dialog').showModal();
 }
 function draftFromForm() {
-  return { id: baseline?.id || '', date: $('shoot-date').value, host: $('shoot-host').value,
+  const host = ($('shoot-host').value === CUSTOM_HOST ? $('shoot-host-custom').value : $('shoot-host').value).trim();
+  return { id: baseline?.id || '', date: $('shoot-date').value, host,
     periods: [...document.querySelectorAll('[name=period]:checked')].map(i => i.value),
     photographers: [...document.querySelectorAll('[name=photographer]:checked')].map(i => i.value),
     script: $('shoot-script').value, count: $('shoot-count').value === '' ? null : Number($('shoot-count').value) };
@@ -229,6 +244,7 @@ $('refresh').onclick = () => { if (!saving && $('refresh').getAttribute('aria-bu
 $('dismiss-notice').onclick = () => { clearTimeout(noticeTimer); $('notice').hidden = true; };
 $('shoot-tab').onclick = () => switchView(false); $('roster-tab').onclick = () => switchView(true);
 for (const id of ['shoot-tab','roster-tab']) $(id).onkeydown = e => { if (['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) { e.preventDefault(); const roster = e.key === 'End' || (e.key !== 'Home' && id === 'shoot-tab'); switchView(roster); $(roster ? 'roster-tab' : 'shoot-tab').focus(); } };
+$('shoot-host').onchange = () => syncCustomHostInput(true);
 $('shoot-form').onsubmit = save; $('export').onclick = exportWeek;
 document.addEventListener('click', e => {
   if (saving) return;

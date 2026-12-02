@@ -389,3 +389,36 @@ test('zero-count shoots, blank rows, and field-locked clears are rejected withou
   await assert.rejects(store.removeShoot(data.shoots.find(s => s.id === 'unreported-wed')), /权限/);
   assert.equal(sdk.fixture.writes.length, 0);
 });
+
+test('custom host name automatically adds a single-select option before saving and reuses trimmed existing options', async () => {
+  const {sdk,store} = await setup();
+  const id = await store.saveShoot({ id:'', date:monday, host:'  新主播丙  ', periods:['上午'], photographers:['摄影师丁'], script:'自定义主播测试', count:null });
+  const saved = await store.getShoot(id);
+  assert.equal(saved.host, '新主播丙');
+  const next = await store.loadWeek(monday);
+  assert.ok(next.hosts.some(h => h.name === '新主播丙'));
+  const optionCountBefore = next.hosts.length;
+  // Reusing an existing host with surrounding spaces never adds a duplicate option.
+  await store.saveShoot({ ...saved, host:' 新主播丙 ', script:'更新脚本' }, saved);
+  assert.equal((await store.loadWeek(monday)).hosts.length, optionCountBefore);
+});
+
+test('custom host does not add options when validation fails, reports permission errors, and tolerates concurrent option creation', async () => {
+  const {sdk,store} = await setup();
+  const hostFieldId = TARGET.fields.week.host;
+  const hostOptions = () => sdk.fixture.meta.week.find(f => f.id === hostFieldId).property.options;
+  const before = hostOptions().length;
+  // Conflicting photographer assignment fails before touching host options.
+  await assert.rejects(store.saveShoot({ id:'', date:addDays(monday,1), host:'冲突测试主播', periods:['下午'], photographers:['摄影师甲'], script:'', count:null }), /已安排/);
+  assert.equal(hostOptions().length, before);
+  // Failing addOption when option does not exist throws an actionable error and writes 0 records.
+  const table = sdk.fixture.tables[TARGET.week], origGetField = table.getFieldById;
+  table.getFieldById = async () => ({ async addOption() { throw new Error('无字段管理权限'); } });
+  await assert.rejects(store.saveShoot({ id:'', date:monday, host:'受限主播', periods:['上午'], photographers:[], script:'', count:null }), /无法自动新增主播「受限主播」/);
+  assert.equal(sdk.fixture.writes.length, 0);
+  // Concurrent option creation: addOption throws duplicate, but re-read finds the option added by another user.
+  table.getFieldById = async () => ({ async addOption(name) { hostOptions().push({ id:'opt-concurrent', name }); throw new Error('duplicate option'); } });
+  const id = await store.saveShoot({ id:'', date:monday, host:'并发主播', periods:['上午'], photographers:[], script:'', count:null });
+  assert.equal((await store.getShoot(id)).host, '并发主播');
+  table.getFieldById = origGetField;
+});

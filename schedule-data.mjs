@@ -1,4 +1,4 @@
-import { TARGET, addDays, mondayOf, dayName, timestamp, text, options, normalizeShoot, sortShoots, inWeek, leaveKey, validateShoot, assignmentProblems, changedKeys, sameValue, isBlankDateRow, shouldKeepDateRow } from './schedule-core.mjs?v=20261127-blank-empty';
+import { TARGET, addDays, mondayOf, dayName, timestamp, text, options, normalizeShoot, sortShoots, inWeek, leaveKey, validateShoot, assignmentProblems, changedKeys, sameValue, isBlankDateRow, shouldKeepDateRow } from './schedule-core.mjs?v=20261202-custom-host';
 
 export async function readPages(table, filter) {
   const rows = [];
@@ -102,8 +102,24 @@ export class ScheduleStore {
     };
     return Array.isArray(value) ? (value.length ? value.map(encodeOption) : null) : encodeOption(value);
   }
+  async ensureHostOption(name) {
+    if (this.selectOptions('host').some(o => o.name === name)) return;
+    const fieldId = TARGET.fields.week.host;
+    let addError;
+    try {
+      const field = await this.tables.week.getFieldById(fieldId);
+      await field.addOption(name);
+    } catch (error) {
+      addError = error;
+    }
+    this.meta.week = Object.fromEntries((await this.tables.week.getFieldMetaList()).map(f => [f.id, f]));
+    if (!this.selectOptions('host').some(o => o.name === name)) {
+      throw new Error(`无法自动新增主播「${name}」${addError?.message ? `（${addError.message}）` : ''}，请先在飞书「主播名字」字段添加后重试`);
+    }
+  }
   async getShoot(id) { return normalizeShoot({ ...(await this.tables.week.getRecordById(id)), recordId: id }); }
   async saveShoot(draft, baseline, expectedSlot) {
+    draft = { ...draft, host: String(draft.host ?? '').trim() };
     validateShoot(draft);
     if (!draft.id) {
       const shoots = await this.readShoots(mondayOf(draft.date));
@@ -129,6 +145,7 @@ export class ScheduleStore {
       const problems = assignmentProblems(draft, current.shoots, current.photographers, current.leaves);
       if (problems.length) throw new Error(problems.join('；'));
       this.meta.week = Object.fromEntries((await this.tables.week.getFieldMetaList()).map(f => [f.id, f]));
+      if (keys.includes('host') && draft.host) await this.ensureHostOption(draft.host);
     }
     const fields = Object.fromEntries(keys.map(key => [TARGET.fields.week[key], this.encode(key, draft[key])]));
     const result = draft.id ? await this.tables.week.setRecord(draft.id, { fields }) : await this.tables.week.addRecord({ fields });
